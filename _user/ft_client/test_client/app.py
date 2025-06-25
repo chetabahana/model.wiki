@@ -6,14 +6,15 @@
 
 import sys
 import csv
+import json
 
 from sys import argv
 from decimal import *
-from datetime import datetime
 from pythonCode import *
+from datetime import datetime
 
 
-script, output = argv
+script, output, id, param = argv
 
 # Number parameters for the range of numbers to be tested
 lower_bound = 0#Decimal( str(input("What is the lower bound? ")) )
@@ -46,7 +47,7 @@ while (current.val <= upper_bound):
 
         #get the color that corresponds to that multiplication
         color = utilities.spin.get(mult, None) + "_" + str(num % 6)
-        print(num,mult,color)
+        #print(num,mult,color)
         current.add_color(color) #add on the power and its associated color
         current.set_roll_double() # set_roll_double(current)
         #see if there were any doubles and set the roll_double field
@@ -62,21 +63,56 @@ while (current.val <= upper_bound):
 
 # end of while loop
 
+
 # write contents to file/process etc.
+fibbo_path = 'user_data/strategies/fibbo.json'
 output_path = 'user_data/ft_client/test_client/results/{}'.format(output)
-results = open(output_path, 'w')
-results.truncate()
 
-# write at what power a number rolls a double
-for num in finished:
-    if None in num.colors:
-        results.write("%s %s Limit Reached\n" % (num.val, ' '.join([str(c) for c in num.colors])))
-    else:
-        results.write("%s %s\n" % (num.val, ' '.join([str(c) for c in num.colors])))
+# First load the JSON files
+with open(fibbo_path, "r") as fibbo_file:
+    fibbo = json.load(fibbo_file)
 
-results.close()
+with open(output_path, "r") as output_file:
+    data = json.load(output_file)
+
+builder = params.ParamBuilder(param, fibbo, epochs=30)
+params = builder.build()
+
+counter = 1
+for org in data:
+    new_org = {}
+    for key, value in org.items():
+        # Insert 'spin' before 'key1'
+        if key == "key1":
+            new_org["spin"] = utilities.get_val_spin(finished[counter])
+            # Add span field if counter matches id
+            if counter == int(id):
+                new_org["span"] = params
+            counter += 1
+
+        # Handle key1 and key2 by wrapping each item with a spin
+        if key in ["key1", "key2"] and isinstance(value, list):
+            new_items = []
+            for i, item in enumerate(value):
+                item_dict = {"name": item, "spin": utilities.get_val_spin(finished[counter + i])}
+                # Add span field if counter matches id
+                if (counter + i) == int(id):
+                    item_dict["span"] = params
+                new_items.append(item_dict)
+            new_org[key] = new_items
+            counter += len(value)
+        else:
+            new_org[key] = value
+
+    org.clear()
+    org.update(new_org)
+
+# Save the modified JSON
+with open(output_path, "w") as f:
+    json.dump(data, f, indent=2)
 
 # Print how long it took
+compile.export_model()
 #print(datetime.now() - start_time)
 
 if __name__ == '__main__':
