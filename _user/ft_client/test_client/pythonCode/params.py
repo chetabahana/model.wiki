@@ -6,7 +6,7 @@ class ParamBuilder:
     def __init__(self, param, fibbo, epochs):
         self.param = param
         self.fibbo = fibbo
-        self.epochs = epochs
+        self.epochs = int(epochs)
         self.params = {}
 
     def int_param(self, default, low, high):
@@ -96,8 +96,8 @@ class ParamBuilder:
                 # Use fixed time values (non-optimized)
                 new_roi[t_key] = {
                     "type": "IntParameter",
-                    "low": 10,
-                    "high": 600,
+                    "low": 1,
+                    "high": 40,
                     "default": t_val,
                     "optimize": False
                 }

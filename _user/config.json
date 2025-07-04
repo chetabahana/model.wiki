@@ -1,11 +1,12 @@
 {
     "$schema": "https://schema.freqtrade.io/schema.json",
     "dry_run": true,
+    "fee": 0.003322,
     "max_open_trades": -1,
     "trading_mode": "spot",
     "stake_currency": "IDR",
-    "stake_amount": 100000,
-    "dry_run_wallet": 10000000,
+    "stake_amount": 1000000,
+    "dry_run_wallet": 3000000,
     "startup_candle_count" : 120,
     "fiat_display_currency": "IDR",
     "tradable_balance_ratio": 0.99,
@@ -53,6 +54,11 @@
         "key": "your_exchange_key",
         "secret": "your_exchange_secret",
         "pair_whitelist": [
+            "BTC/IDR",
+            "ETH/IDR",
+            "USDT/IDR"
+        ],
+        "pair_reserved": [
             "ACTSOL/IDR",
             "ADA/IDR",
             "ADP/IDR",
@@ -62,7 +68,6 @@
             "BAT/IDR",
             "BGB/IDR",
             "BNB/IDR",
-            "BTC/IDR",
             "CBG/IDR",
             "CEL/IDR",
             "CGPT/IDR",
@@ -71,7 +76,6 @@
             "DEGEN/IDR",
             "DOT/IDR",
             "ENA/IDR",
-            "ETH/IDR",
             "FARTCOIN/IDR",
             "FET/IDR",
             "FIL/IDR",
@@ -148,7 +152,7 @@
             "(RAMP|ROUSH|RVM|RUB)/IDR",
             "(SC|SGD|SKL|SOLVE|STV|SUSD|SUSHI)/IDR",
             "(TH|TON|TRA|TRY|TUSD)/IDR",
-            "(UAH|UCH|UFC|UNFI|UNMD|USD|USDC|USDT)/IDR",
+            "(UAH|UCH|UFC|UNFI|UNMD|USD|USDC)/IDR",
             "(VAI|VELODROME)/IDR",
             "(XVS)/IDR",
             "(YBO)/IDR",
@@ -380,7 +384,7 @@
         "balance_dust_level": 0.01
     },
     "api_server": {
-        "enabled": true,
+        "enabled": false,
         "listen_ip_address": "0.0.0.0",
         "listen_port": 8080,
         "verbosity": "error",

@@ -144,16 +144,16 @@ class fibbo(IStrategy):
     can_short: bool = False
 
     # Optimal timeframe for the strategy.
-    timeframe = "1m"
-    informative_timeframe = "15m"
+    timeframe = "15m"
+    informative_timeframe = "1h"
 
     # Hyperoptable parameters
     stoploss = -0.1
     minimal_roi = {
         "0": 0.298,
-        "115": 0.144,
-        "280": 0.055,
-        "507": 0
+        "8": 0.144,
+        "9": 0.055,
+        "34": 0
     }
 
     macd_profiles = {
@@ -246,9 +246,9 @@ class fibbo(IStrategy):
         if self.use_stop_protection.value:
             prot.append({
                 "method": "StoplossGuard",
-                "lookback_period_candles": 48,  # 24 hours * 4 quarters per hour (15min candles)
+                "lookback_period_candles": self.lookback_period_candles.value,
+                "stop_duration_candles": self.stop_duration_candles.value,
                 "trade_limit": self.trade_limit.value,
-                "stop_duration_candles": self.stop_duration.value,
                 "only_per_pair": False
             })
 
@@ -256,10 +256,10 @@ class fibbo(IStrategy):
         if self.use_max_drawdown_protection.value:
             prot.append({
                 "method": "MaxDrawdown",
-                "lookback_period_candles": 48,  # 24 hours * 4 quarters per hour (15min candles)
+                "lookback_period_candles": self.lookback_period_candles.value,
+                "stop_duration_candles": self.stop_duration_candles.value,
                 "trade_limit": self.max_drawdown_trade_limit.value,
                 "max_allowed_drawdown": 0.2,  # 20% drawdown
-                "stop_duration_candles": self.stop_duration.value,
                 "only_per_pair": False
             })
 
@@ -267,11 +267,11 @@ class fibbo(IStrategy):
             # Low profit pairs protection
             prot.append({
                 "method": "LowProfitPairs",
-                "lookback_period_candles": 48,
+                "lookback_period_candles": self.lookback_period_candles.value,
+                "stop_duration": self.stop_duration_candles.value,
                 "trade_limit": self.low_profit_trade_limit.value,
-                "stop_duration": self.stop_duration.value,
                 "required_profit": 0.02,
-                "only_per_pair": False,
+                "only_per_pair": False
             })
 
         return prot
@@ -316,11 +316,11 @@ class fibbo(IStrategy):
         # Get all trading pairs from the whitelist
         pairs = self.dp.current_whitelist()
     
-        # Assign the desired timeframe for each pair
-        informative_pairs = [(pair, '15m') for pair in pairs]
+        # Assign the desired timeframe for each pair using self.informative_timeframe
+        informative_pairs = [(pair, self.informative_timeframe) for pair in pairs]
 
-        # Add any additional fixed pairs
-        informative_pairs += [("USDT/IDR", "1m"), ("USDT/IDR", "15m")]
+        # Add any additional fixed pairs using self.timeframe and self.informative_timeframe
+        #informative_pairs += [("USDT/IDR", self.timeframe), ("USDT/IDR", self.informative_timeframe)]
 
         return informative_pairs
 
@@ -375,7 +375,7 @@ class fibbo(IStrategy):
         dataframe['fib_618'] = dataframe['swing_high'] - swing_range * 0.618
         dataframe['fib_786'] = dataframe['swing_high'] - swing_range * 0.786
 
-        # ---- Fetch and merge informative timeframe (15m) ----
+        # ---- Fetch and merge informative timeframe ----
         logger.debug("Informative pairs data: %s", self.informative_pairs)
         informative = self.dp.get_pair_dataframe(pair=metadata['pair'], timeframe=self.informative_timeframe)
 
@@ -418,10 +418,10 @@ class fibbo(IStrategy):
         ATR          = (dataframe['atr'] > dataframe['atr'].shift(1))
         VWAP         = (dataframe['close'] > dataframe['vwap'])
         MACD         = (dataframe["macd"] < dataframe["macdsignal"])
-        DEMA         = (dataframe[f"dema{self.buy_fast_dema.value}"] > dataframe[f"ema{self.buy_slow_ema.value}_15m"])
         FIBBO        = (dataframe['close'].shift(1) < dataframe['fib_618']) & (dataframe['close'] > dataframe['fib_618'])
         BB           = (dataframe["close"] <= dataframe["bb_lowerband"]) #& (dataframe["close"].shift(1) < dataframe["close"])
         STOCHRSI     = (dataframe['fastk_rsi'] > dataframe['fastd_rsi']) & (dataframe['fastk_rsi'] < self.buy_stoch_osc.value)
+        DEMA         = (dataframe[f"dema{self.buy_fast_dema.value}"] > dataframe[f"ema{self.buy_slow_ema.value}_{self.informative_timeframe}"])
 
         long_conditions.append(RSI)
 

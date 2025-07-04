@@ -48,7 +48,7 @@ hyperopt() {
   jq -c --argjson ids "[$(echo "$*" | sed 's/ /,/g')]" '.pipelines[] | select(.id as $id | $ids | index($id))' $HYPERFILE | while read -r pipeline; do
     end_date=$(date +"%Y%m%d")
     days=$(echo "$pipeline" | jq -r '.days')
-    start_date=$(date -d "11 days ago" +"%Y%m%d")
+    start_date=$(date -d "$days days ago" +"%Y%m%d")
 
     id=$(echo "$pipeline" | jq -r '.id')
     epochs=$(echo "$pipeline" | jq -r '.epochs')
@@ -78,6 +78,7 @@ hyperopt() {
           --argjson params "$params" \
           --arg runId "$GITHUB_RUN_ID" \
           --arg score "$SCORE" \
+          --arg epochs "$epochs" \
           --arg space "$space" \
           --arg loss "$loss" \
           '{ref: $ref, inputs: {
@@ -87,6 +88,7 @@ hyperopt() {
                space: $space,
                score: $score,
                run_id: $runId,
+               epochs: $epochs,
                params: $params
              } | @json
            )
@@ -96,10 +98,10 @@ hyperopt() {
 
     [[ "$GITHUB_JOB" == "lexering" ]] && epochs=$((epochs * 10))
     spaces=$(echo "$pipeline" | jq -r '.spaces | join(" ")')  # Space-separated
-    echo -e "\n$hr\nID: $id 👉 Running $loss\nSpaces: $spaces | Days: 11 | Epochs: $epochs\n$hr"
+    echo -e "\n$hr\nID: $id 👉 Running $loss\nSpaces: $spaces | Days: $days | Epochs: $epochs\n$hr"
     freqtrade hyperopt --timerange ${start_date}-${end_date} --epochs ${epochs} -j 4 \
       --spaces ${spaces} --ignore-missing-spaces --hyperopt-loss ${loss} \
-      --enable-protections --analyze-per-epoch  --random-state ${id} \
+      #--enable-protections --analyze-per-epoch  --random-state ${id} \
       --fee=$FEE --logfile /dev/null > /dev/null 2>&1
     freqtrade hyperopt-list
 
@@ -238,7 +240,8 @@ else
     freqtrade backtesting --help
     cat $STRATEGY > /tmp/store.json
     #rm -rf user_data/backtest_results/*
-    freqtrade backtesting --fee=$FEE --timerange="$TB" --enable-protections
+    #freqtrade backtesting --fee=$FEE --timerange="$TB" --enable-protections
+    freqtrade backtesting --fee=$FEE --timerange="$TB"
 
     # Scoring breakdown:
     # Winrate: 25 pts

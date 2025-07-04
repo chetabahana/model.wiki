@@ -13,8 +13,8 @@
     {
       "id": 1,
       "description": "Optimize buy (use the last 30 days for robust results)",
-      "days": 5,
-      "epochs": 11,
+      "days": 15,
+      "epochs": 100,
       "parallel_jobs": 4,
       "spaces": ["buy"],
       "hyperopt_loss": "DefaultHyperOptLoss"
@@ -22,8 +22,8 @@
     {
       "id": 2,
       "description": "Optimize buy (use the last 30 days for robust results)",
-      "days": 5,
-      "epochs": 11,
+      "days": 15,
+      "epochs": 100,
       "parallel_jobs": 4,
       "spaces": ["buy"],
       "hyperopt_loss": "ShortTradeDurHyperOptLoss"
@@ -31,8 +31,8 @@
     {
       "id": 3,
       "description": "Optimize buy (use the last 30 days for robust results)",
-      "days": 5,
-      "epochs": 11,
+      "days": 15,
+      "epochs": 100,
       "parallel_jobs": 4,
       "spaces": ["buy"],
       "hyperopt_loss": "OnlyProfitHyperOptLoss"

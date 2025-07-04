@@ -270,9 +270,9 @@
             "roi": {
               "roi_t1": {
                 "type": "IntParameter",
-                "low": 10,
-                "high": 600,
-                "default": 507,
+                "low": 1,
+                "high": 40,
+                "default": 34,
                 "optimize": false
               },
               "roi_p1": {
@@ -285,30 +285,30 @@
               },
               "roi_t2": {
                 "type": "IntParameter",
-                "low": 10,
-                "high": 600,
-                "default": 280,
+                "low": 1,
+                "high": 40,
+                "default": 19,
                 "optimize": false
               },
               "roi_p2": {
                 "type": "DecimalParameter",
-                "low": 0.052,
-                "high": 0.058,
+                "low": 0.05,
+                "high": 0.061,
                 "default": 0.055,
                 "decimals": 3,
                 "optimize": true
               },
               "roi_t3": {
                 "type": "IntParameter",
-                "low": 10,
-                "high": 600,
-                "default": 115,
+                "low": 1,
+                "high": 40,
+                "default": 8,
                 "optimize": false
               },
               "roi_p3": {
                 "type": "DecimalParameter",
-                "low": 0.135,
-                "high": 0.153,
+                "low": 0.13,
+                "high": 0.158,
                 "default": 0.144,
                 "decimals": 3,
                 "optimize": true
@@ -317,8 +317,8 @@
             "stoploss": {
               "atr_stoploss_multiplier": {
                 "type": "DecimalParameter",
-                "low": 1.41,
-                "high": 1.59,
+                "low": 1.35,
+                "high": 1.65,
                 "default": 1.5,
                 "decimals": 2,
                 "optimize": true
@@ -332,16 +332,16 @@
               },
               "trailing_stop_positive": {
                 "type": "DecimalParameter",
-                "low": 0.093,
-                "high": 0.105,
+                "low": 0.089,
+                "high": 0.109,
                 "default": 0.099,
                 "decimals": 3,
                 "optimize": true
               },
               "trailing_stop_positive_offset": {
                 "type": "DecimalParameter",
-                "low": 0.167,
-                "high": 0.189,
+                "low": 0.16,
+                "high": 0.196,
                 "default": 0.178,
                 "decimals": 3,
                 "optimize": true
@@ -355,13 +355,21 @@
             "max_open_trades": {
               "max_open_trades": {
                 "type": "IntParameter",
-                "low": 85,
-                "high": 115,
+                "low": 50,
+                "high": 150,
                 "default": 100,
                 "optimize": true
               }
             },
             "buy": {
+              "buy_additional_indicator": {
+                "type": "CategoricalParameter",
+                "choices": [
+                  "NONE"
+                ],
+                "default": "MACD, TTM",
+                "optimize": true
+              },
               "buy_fast_dema": {
                 "type": "CategoricalParameter",
                 "choices": [
@@ -386,9 +394,9 @@
               },
               "buy_rsi": {
                 "type": "IntParameter",
-                "low": 8,
-                "high": 38,
-                "default": 23,
+                "low": 0,
+                "high": 70,
+                "default": 35,
                 "optimize": true
               },
               "buy_slow_ema": {
@@ -404,45 +412,37 @@
               },
               "buy_stoch_osc": {
                 "type": "IntParameter",
-                "low": 25,
-                "high": 55,
-                "default": 40,
+                "low": 0,
+                "high": 6,
+                "default": 3,
                 "optimize": true
               },
               "buy_swing_period": {
                 "type": "IntParameter",
-                "low": 38,
-                "high": 68,
-                "default": 53,
+                "low": 37,
+                "high": 137,
+                "default": 87,
                 "optimize": true
               },
               "period": {
                 "type": "IntParameter",
-                "low": 10,
-                "high": 40,
-                "default": 25,
+                "low": 0,
+                "high": 32,
+                "default": 16,
                 "optimize": true
               },
               "smoothD": {
                 "type": "IntParameter",
                 "low": 0,
-                "high": 0,
-                "default": 0,
+                "high": 6,
+                "default": 3,
                 "optimize": true
               },
               "smoothK": {
                 "type": "IntParameter",
                 "low": 0,
-                "high": 2,
-                "default": 1,
-                "optimize": true
-              },
-              "buy_additional_indicator": {
-                "type": "CategoricalParameter",
-                "choices": [
-                  "NONE"
-                ],
-                "default": "NONE",
+                "high": 6,
+                "default": 3,
                 "optimize": true
               }
             },
@@ -468,22 +468,22 @@
               },
               "sell_rsi": {
                 "type": "IntParameter",
-                "low": 55,
-                "high": 85,
+                "low": 20,
+                "high": 120,
                 "default": 70,
                 "optimize": true
               },
               "sell_rsi_threshold": {
                 "type": "IntParameter",
-                "low": 49,
-                "high": 79,
+                "low": 14,
+                "high": 114,
                 "default": 64,
                 "optimize": true
               },
               "sell_stoch_osc": {
                 "type": "IntParameter",
-                "low": 70,
-                "high": 100,
+                "low": 35,
+                "high": 135,
                 "default": 85,
                 "optimize": true
               }
@@ -494,6 +494,13 @@
                 "low": 0,
                 "high": 4,
                 "default": 2,
+                "optimize": true
+              },
+              "lookback_period_candles": {
+                "type": "IntParameter",
+                "low": 0,
+                "high": 8,
+                "default": 4,
                 "optimize": true
               },
               "low_profit_trade_limit": {
@@ -510,11 +517,11 @@
                 "default": 6,
                 "optimize": true
               },
-              "stop_duration": {
+              "stop_duration_candles": {
                 "type": "IntParameter",
-                "low": 88,
-                "high": 118,
-                "default": 103,
+                "low": 0,
+                "high": 12,
+                "default": 6,
                 "optimize": true
               },
               "trade_limit": {

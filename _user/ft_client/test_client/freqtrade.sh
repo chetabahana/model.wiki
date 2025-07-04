@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # Define the function to send a Telegram message
-LOG_FILE="/var/log/apt/freqtrade.log"
-rm -rf $LOG_FILE.*
+LOG_FILE="/home/runner/data_dry/logs/freqtrade.log"
+rm -rf $LOG_FILE.* /home/runner/data_live/logs/freqtrade.log.*
 
 send_telegram_message() {
     local message="$1"

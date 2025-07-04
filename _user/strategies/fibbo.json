@@ -3,9 +3,9 @@
   "params": {
     "roi": {
       "0": 0.298,
-      "115": 0.144,
-      "280": 0.055,
-      "507": 0
+      "8": 0.144,
+      "19": 0.055,
+      "34": 0
     },
     "stoploss": {
       "stoploss": -0.136
@@ -20,15 +20,15 @@
       "max_open_trades": 100
     },
     "buy": {
-      "buy_additional_indicator": "BB, TTM",
-      "buy_fast_dema": "5",
-      "buy_fib_level": "0.382",
-      "buy_rsi": 30,
-      "buy_slow_ema": "55",
-      "buy_stoch_osc": 51,
-      "buy_swing_period": 43,
-      "period": 18,
-      "smoothD": 0,
+      "buy_additional_indicator": "MACD",
+      "buy_fast_dema": "21",
+      "buy_fib_level": "0.786",
+      "buy_rsi": 70,
+      "buy_slow_ema": "89",
+      "buy_stoch_osc": 1,
+      "buy_swing_period": 41,
+      "period": 6,
+      "smoothD": 2,
       "smoothK": 1
     },
     "sell": {
@@ -40,9 +40,10 @@
     },
     "protection": {
       "cooldown_lookback": 2,
+      "lookback_period_candles": 4,
       "low_profit_trade_limit": 0,
       "max_drawdown_trade_limit": 6,
-      "stop_duration": 103,
+      "stop_duration_candles": 6,
       "trade_limit": 4,
       "use_low_profit": true,
       "use_max_drawdown_protection": false,
@@ -50,5 +51,5 @@
     }
   },
   "ft_stratparam_v": 1,
-  "export_time": "2025-06-25 18:10:00.365567+00:00"
+  "export_time": "2025-07-04 20:06:50.256561+00:00"
 }
