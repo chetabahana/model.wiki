@@ -6,6 +6,7 @@ import numpy as np  # noqa
 import pandas as pd  # noqa
 from pandas import DataFrame
 from typing import Optional, Union
+from utils.indodax_patch import *
 
 from freqtrade.strategy import (
     BooleanParameter,
@@ -15,7 +16,10 @@ from freqtrade.strategy import (
     IntParameter,
     merge_informative_pair
 )
-from freqtrade.persistence import Trade
+from freqtrade.exchange import Exchange
+from freqtrade.persistence import Trade, Order
+from freqtrade.configuration import Configuration
+from freqtrade.exceptions import OperationalException
 
 # --------------------------------
 # Add your lib to import here
@@ -33,8 +37,8 @@ from itertools import permutations
 
 
 # Define indicator sets (could also come from the JSON if needed)
-buy_indicators = ["BB", "MACD", "TTM", "FIBBO", "STOCHRSI"]
-sell_indicators = ["MACD", "TTM", "FIBBO", "STOCHRSI"]
+buy_indicators = ["BB", "ATR", "TTM", "VWAP", "MACD", "DEMA", "FIBBO", "STOCHRSI"]
+sell_indicators = ["ATR", "TTM", "MACD", "FIBBO", "STOCHRSI"]
 logger = logging.getLogger(__name__)
 
 # ✅ 1. Recursively find the first occurrence of the 'span' key
@@ -134,8 +138,16 @@ for section, keys in span.items():
     for key in keys:
         strategy_attrs[key] = get_param_config(span, section, key)
 
+# 👇 Now define the strategy below
+class Fibbo(IStrategy):
+    """
+    Fibonacci Strategy with Indodax exchange workarounds.
+    
+    Includes special handling for:
+    - Order creation delays (30s wait)
+    - Cancel order side requirements
+    """
 
-class fibbo(IStrategy):
     # Strategy interface version - allow new iterations of the strategy interface.
     # Check the documentation or the Sample strategy to get the latest version.
     INTERFACE_VERSION = 3
@@ -144,16 +156,16 @@ class fibbo(IStrategy):
     can_short: bool = False
 
     # Optimal timeframe for the strategy.
-    timeframe = "15m"
-    informative_timeframe = "1h"
+    timeframe = "1m"
+    informative_timeframe = "15m"
 
     # Hyperoptable parameters
     stoploss = -0.1
     minimal_roi = {
         "0": 0.298,
-        "8": 0.144,
-        "9": 0.055,
-        "34": 0
+        "115": 0.144,
+        "280": 0.055,
+        "507": 0
     }
 
     macd_profiles = {
@@ -186,9 +198,11 @@ class fibbo(IStrategy):
     use_custom_stoploss = True
     process_only_new_candles = True
     ignore_roi_if_entry_signal = False
+    position_adjustment_enable = False
+    #max_entry_position_adjustment = 2
 
     # Plot config
-    plot_cofig = {
+    plot_config = {
         "main_plot": {
             "tema": {},
             "sar": {"color": "white"},
@@ -209,7 +223,7 @@ class fibbo(IStrategy):
         super().__init__(config)
 
         # Override settings ONLY during hyperopt
-        if config.get('runmode') == 'hyperopt':
+        if self.config.get('runmode') == 'hyperopt':
             self.trailing_stop = True
             self.use_exit_signal = False
             self.use_custom_stoploss = False
@@ -223,6 +237,17 @@ class fibbo(IStrategy):
         if hasattr(self, 'max_open_trades') and self.max_open_trades.value != -1:
             self.config['max_open_trades'] = self.max_open_trades.value
 
+    def bot_start(self, **kwargs) -> None:
+        """Called once after the bot has started and dependencies are available."""
+
+        if not self.config.get("dry_run", False):
+            patch_indodax_create_order()
+            patch_indodax_cancel_order()
+            patch_indodax_fetch_order()
+            logger.info("✅ Indodax patches applied (live mode).")
+        else:
+            logger.info(f"ℹ️ Indodax patches skipped (dry_run mode).")
+
     def update_roi(self):
         """Update ROI based on current parameter values"""
         self.minimal_roi = {
@@ -235,6 +260,14 @@ class fibbo(IStrategy):
     @property
     def protections(self):
         prot = []
+
+        # Disable protections during hyperopt if spaces contain 'all' or 'protection'
+        if hasattr(self, 'config'):
+            config: Configuration = self.config
+            if config.get('runmode') == 'hyperopt':
+                spaces = config.get('spaces', [])
+                if 'all' in spaces or 'protection' in spaces:
+                    return prot
 
         # Cooldown period to prevent over-trading
         prot.append({
@@ -252,19 +285,19 @@ class fibbo(IStrategy):
                 "only_per_pair": False
             })
 
-        # Max drawdown guard to prevent trading after excessive losses
+        # Max drawdown guard
         if self.use_max_drawdown_protection.value:
             prot.append({
                 "method": "MaxDrawdown",
                 "lookback_period_candles": self.lookback_period_candles.value,
                 "stop_duration_candles": self.stop_duration_candles.value,
                 "trade_limit": self.max_drawdown_trade_limit.value,
-                "max_allowed_drawdown": 0.2,  # 20% drawdown
+                "max_allowed_drawdown": 0.2,
                 "only_per_pair": False
             })
 
+        # Low profit pairs guard
         if self.use_low_profit.value:
-            # Low profit pairs protection
             prot.append({
                 "method": "LowProfitPairs",
                 "lookback_period_candles": self.lookback_period_candles.value,
@@ -337,7 +370,7 @@ class fibbo(IStrategy):
         dataframe['volume_mean'] = dataframe['volume'].rolling(20).mean()
 
         # ATR (Volatility)
-        dataframe['atr'] = ta.ATR(dataframe, timeperiod=int(self.period.value))
+        dataframe['atr'] = ta.ATR(dataframe, timeperiod=14)
 
         # STOCHRSI (Missaligned Issue)
         #stoch_rsi = ta.STOCHRSI(dataframe)
@@ -408,83 +441,100 @@ class fibbo(IStrategy):
             )
 
         return merged_dataframe
-    
+
     def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
-        # Define the buy conditions
         long_conditions = []
 
         ### Momentum Indicators ###
-        RSI          = (dataframe['rsi'] < self.buy_rsi.value)
-        ATR          = (dataframe['atr'] > dataframe['atr'].shift(1))
-        VWAP         = (dataframe['close'] > dataframe['vwap'])
-        MACD         = (dataframe["macd"] < dataframe["macdsignal"])
-        FIBBO        = (dataframe['close'].shift(1) < dataframe['fib_618']) & (dataframe['close'] > dataframe['fib_618'])
-        BB           = (dataframe["close"] <= dataframe["bb_lowerband"]) #& (dataframe["close"].shift(1) < dataframe["close"])
-        STOCHRSI     = (dataframe['fastk_rsi'] > dataframe['fastd_rsi']) & (dataframe['fastk_rsi'] < self.buy_stoch_osc.value)
-        DEMA         = (dataframe[f"dema{self.buy_fast_dema.value}"] > dataframe[f"ema{self.buy_slow_ema.value}_{self.informative_timeframe}"])
+        RSI = (dataframe['rsi'] < self.buy_rsi.value)
+        VWAP = (dataframe['close'] > dataframe['vwap'])
+        ATR = (dataframe['atr'] > dataframe['atr'].shift(1))
+        BB = (dataframe['close'] <= dataframe['bb_lowerband'])
+        MACD = (dataframe['macd'] > dataframe['macdsignal'])  # FIXED: Bullish crossover
+        STOCHRSI = (
+            (dataframe['fastk_rsi'] > dataframe['fastd_rsi']) &
+            (dataframe['fastk_rsi'] < self.buy_stoch_osc.value)
+        )
+        DEMA = (
+            dataframe[f"dema{self.buy_fast_dema.value}"] >
+            dataframe[f"ema{self.buy_slow_ema.value}_{self.informative_timeframe}"]
+        )
+        FIBBO = (
+            ((dataframe['close'].shift(1) < dataframe['fib_618']) & (dataframe['close'] > dataframe['fib_618'])) |
+            ((dataframe['close'].shift(1) < dataframe['fib_786']) & (dataframe['close'] > dataframe['fib_786']))
+        )
 
+        # Always include RSI
         long_conditions.append(RSI)
 
         if "BB" in self.buy_additional_indicator.value:
             long_conditions.append(BB)
         if "ATR" in self.buy_additional_indicator.value:
             long_conditions.append(ATR)
-        if "DEMA" in self.buy_additional_indicator.value:
-            long_conditions.append(DEMA)
         if "VWAP" in self.buy_additional_indicator.value:
             long_conditions.append(VWAP)
         if "MACD" in self.buy_additional_indicator.value:
             long_conditions.append(MACD)
+        if "DEMA" in self.buy_additional_indicator.value:
+            long_conditions.append(DEMA)
         if "FIBBO" in self.buy_additional_indicator.value:
             long_conditions.append(FIBBO)
         if "STOCHRSI" in self.buy_additional_indicator.value:
             long_conditions.append(STOCHRSI)
-  
-        # TTM Squeeze entry condition
-        squeeze_on = dataframe['squeeze_on']
-        momentum_positive = dataframe['momentum_hist'] > 0
+
+        # TTM Squeeze
         if "TTM" in self.buy_additional_indicator.value:
+            squeeze_on = dataframe['squeeze_on']
+            momentum_positive = dataframe['momentum_hist'] > 0
             long_conditions.append(squeeze_on & momentum_positive)
 
         if long_conditions:
             dataframe.loc[
                 reduce(lambda x, y: x & y, long_conditions),
-                'enter_long'] = 1
+                'enter_long'
+            ] = 1
 
         return dataframe
 
     def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
-        # Define the sell conditions
         long_conditions = []
 
         ### Momentum Indicators ###
-        RSI          = (dataframe['rsi'] >= self.sell_rsi.value)
-        ATR          = (dataframe['atr'] < dataframe['atr']).shift(1)
-        MACD         = (dataframe["macd"] >= dataframe["macdsignal"])
-        STOCHRSI     = (dataframe['fastk_rsi'] < dataframe['fastd_rsi']) & (dataframe['fastk_rsi'] > self.sell_stoch_osc.value)
+        RSI = (dataframe['rsi'] >= self.sell_rsi.value)
+        ATR = (dataframe['atr'] < dataframe['atr'].shift(1))  # FIXED bug
+        MACD = (dataframe['macd'] < dataframe['macdsignal'])  # FIXED: Bearish crossover
+        FIBBO = (dataframe['close'] >= dataframe['fib_236'])  # Optional fib exit
+        STOCHRSI = (
+            (dataframe['fastk_rsi'] < dataframe['fastd_rsi']) &
+            (dataframe['fastk_rsi'] > self.sell_stoch_osc.value)
+        )
 
+        # Always include RSI
         long_conditions.append(RSI)
 
         if "ATR" in self.sell_additional_indicator.value:
             long_conditions.append(ATR)
         if "MACD" in self.sell_additional_indicator.value:
             long_conditions.append(MACD)
+        if "FIBBO" in self.sell_additional_indicator.value:
+            long_conditions.append(FIBBO)
         if "STOCHRSI" in self.sell_additional_indicator.value:
             long_conditions.append(STOCHRSI)
 
-        # TTM Squeeze exit condition
-        squeeze_off = dataframe['squeeze_off']
-        momentum_negative = dataframe['momentum_hist'] < 0
+        # TTM Squeeze
         if "TTM" in self.sell_additional_indicator.value:
+            squeeze_off = dataframe['squeeze_off']
+            momentum_negative = dataframe['momentum_hist'] < 0
             long_conditions.append(squeeze_off & momentum_negative)
-            
+
         if long_conditions:
             dataframe.loc[
                 reduce(lambda x, y: x & y, long_conditions),
-                'exit_long'] = 1
-            
+                'exit_long'
+            ] = 1
+
         return dataframe
 
 # Inject hyperopt parameters AFTER class definition
 for key, value in strategy_attrs.items():
-    setattr(fibbo, key, value)
+    setattr(Fibbo, key, value)
